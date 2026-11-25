@@ -1,10 +1,12 @@
 package com.zeus.springwildflyarch.controller;
 
+import com.zeus.framework.logging.ZeusLogFields;
 import com.zeus.springwildflyarch.dto.ProductRequest;
 import com.zeus.springwildflyarch.dto.ProductResponse;
 import com.zeus.springwildflyarch.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,6 +38,9 @@ public class ProductController {
 
     @GetMapping("/{id}")
     public ProductResponse getById(@PathVariable Long id) {
+        // Uygulamaya özgü log alanı: ANAHTAR framework'te kayıtlıdır (ZeusLogFields), uygulama
+        // yalnız değeri koyar. İstek sonunda framework temizler (RequestLoggingFilter).
+        MDC.put(ZeusLogFields.PRODUCT_ID, String.valueOf(id));
         return productService.findById(id);
     }
 
@@ -47,11 +52,13 @@ public class ProductController {
 
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
+        MDC.put(ZeusLogFields.PRODUCT_ID, String.valueOf(id));
         return productService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        MDC.put(ZeusLogFields.PRODUCT_ID, String.valueOf(id));
         productService.delete(id);
         return ResponseEntity.noContent().build();
     }
