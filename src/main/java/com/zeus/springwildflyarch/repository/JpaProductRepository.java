@@ -37,6 +37,11 @@ public class JpaProductRepository implements ProductRepository {
     }
 
     @Override
+    public List<Product> searchByName(String name) {
+        return sp.query("PRODUCT_PKG.SEARCH_BY_NAME", Product.class, name);
+    }
+
+    @Override
     public Product create(Product product) {
         Object id = sp.executeWithOut("PRODUCT_PKG.CREATE_PRODUCT", Long.class,
                 product.getName(), product.getPrice(), product.getStock());

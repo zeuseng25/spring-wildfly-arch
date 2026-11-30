@@ -3,6 +3,7 @@ package com.zeus.springwildflyarch.ai;
 import com.zeus.springwildflyarch.dto.ProductResponse;
 import com.zeus.springwildflyarch.model.Product;
 import com.zeus.springwildflyarch.repository.ProductRepository;
+import com.zeus.springwildflyarch.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +31,7 @@ public class ProductAiTools {
     private static final Logger log = LoggerFactory.getLogger(ProductAiTools.class);
 
     private final ProductRepository productRepository;
+    private final ProductService productService;
 
     @Tool(description = "Katalogdaki tüm ürünleri id, ad, fiyat ve stok bilgisiyle listeler.")
     public List<ProductResponse> listProducts() {
@@ -47,5 +49,14 @@ public class ProductAiTools {
         return productRepository.findById(id)
                 .map(ProductResponse::from)
                 .orElse(null);
+    }
+
+    @Tool(description = "Adında verilen metin geçen ürünleri arar (büyük/küçük harf duyarsız, "
+            + "kısmi eşleşme); id, ad, fiyat ve stok döner. Eşleşme yoksa boş liste döner.")
+    public List<ProductResponse> searchProducts(
+            @ToolParam(description = "Ürün adında aranacak metin, ör. 'lap'") String name) {
+        List<ProductResponse> products = productService.searchByName(name);
+        log.info("AI tool çağrıldı: searchProducts({}) -> {} kayıt", name, products.size());
+        return products;
     }
 }

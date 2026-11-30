@@ -13,6 +13,9 @@ CREATE OR REPLACE PACKAGE product_pkg AS
     -- Tek kaydı id ile döner
     PROCEDURE get_by_id(p_id IN NUMBER, p_cur OUT SYS_REFCURSOR);
 
+    -- Adında p_name geçen kayıtları döner (büyük/küçük harf duyarsız, kısmi); boş/NULL → hepsi
+    PROCEDURE search_by_name(p_name IN VARCHAR2, p_cur OUT SYS_REFCURSOR);
+
     -- Yeni kayıt ekler; üretilen id'yi p_id OUT ile döner
     PROCEDURE create_product(
         p_name  IN  VARCHAR2,
@@ -53,6 +56,15 @@ CREATE OR REPLACE PACKAGE BODY product_pkg AS
             FROM products
             WHERE id = p_id;
     END get_by_id;
+
+    PROCEDURE search_by_name(p_name IN VARCHAR2, p_cur OUT SYS_REFCURSOR) IS
+    BEGIN
+        OPEN p_cur FOR
+            SELECT id, name, price, stock
+            FROM products
+            WHERE UPPER(name) LIKE '%' || UPPER(TRIM(p_name)) || '%'
+            ORDER BY id;
+    END search_by_name;
 
     PROCEDURE create_product(
         p_name  IN  VARCHAR2,

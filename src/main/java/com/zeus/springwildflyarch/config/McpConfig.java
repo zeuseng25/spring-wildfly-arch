@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Configuration;
  * {@code PRODUCT_PKG} stored procedure'lerinden gelir (jdbc/jpa impl seçimi aynen geçerli).
  * Model veritabanına doğrudan erişmez, SQL üretmez, DB kimliği görmez.
  *
- * <p><b>v1 kapsamı salt okunurdur.</b> {@code ProductAiTools}'un iki metodu da okuma yapar.
+ * <p><b>v1 kapsamı salt okunurdur.</b> {@code ProductAiTools}'un üç metodu da okuma yapar.
  * Yazma yapan bir tool eklenecekse önce yetkilendirme gerekir: bugünkü koruma yalnızca paylaşılan
  * sırdır (bir kimlik değil, taşıyıcı yetki) ve tool bazlı yetki yoktur.
  * Bkz. {@code ../zeus-fw/gelistirmeler/23-zeus-ai-mcp.md} → "Bilinen boşluk".

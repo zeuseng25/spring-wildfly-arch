@@ -27,7 +27,7 @@ class McpConfigTest {
     private ToolCallbackProvider zeusMcpToolCallbackProvider;
 
     @Test
-    void mcpYuzeyiTamOlarakIkiSaltOkunurToolDur() {
+    void mcpYuzeyiTamOlarakUcSaltOkunurToolDur() {
         List<String> adlar = Arrays.stream(zeusMcpToolCallbackProvider.getToolCallbacks())
                 .map(cb -> cb.getToolDefinition().name())
                 .sorted()
@@ -36,7 +36,7 @@ class McpConfigTest {
         // YAYIN YÜZEYİ. Bu listeyi değiştirmek, dışarıya açılan API'yi değiştirmektir:
         // v1 bilinçli olarak SALT OKUNURDUR (bkz. config/McpConfig javadoc'u ve
         // ../zeus-fw/gelistirmeler/23-zeus-ai-mcp.md → "Bilinen boşluk").
-        assertThat(adlar).containsExactly("findProductById", "listProducts");
+        assertThat(adlar).containsExactly("findProductById", "listProducts", "searchProducts");
     }
 
     @Test

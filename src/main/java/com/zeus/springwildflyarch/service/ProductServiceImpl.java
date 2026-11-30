@@ -8,6 +8,7 @@ import com.zeus.springwildflyarch.model.Product;
 import com.zeus.springwildflyarch.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +26,13 @@ public class ProductServiceImpl
 
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductResponse> searchByName(String name) {
+        // null → "": repository parametre map'i null kabul etmez; procedure boş metni "hepsi" sayar.
+        return productMapper.toResponseList(productRepository.searchByName(name == null ? "" : name));
+    }
 
     @Override
     protected DtoMapper<Product, ProductRequest, ProductResponse> mapper() {

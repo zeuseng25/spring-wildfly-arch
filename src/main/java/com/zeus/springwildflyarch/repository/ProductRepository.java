@@ -20,6 +20,9 @@ public interface ProductRepository {
 
     Optional<Product> findById(Long id);
 
+    /** Adında {@code name} geçen kayıtlar (büyük/küçük harf duyarsız, kısmi). {@code name} null olamaz. */
+    List<Product> searchByName(String name);
+
     /** Yeni kayıt ekler ve id'si atanmış Product döner. */
     Product create(Product product);
 

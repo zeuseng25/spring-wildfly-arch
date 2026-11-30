@@ -239,3 +239,15 @@ tool'u koşturur. `/api/ai/catalog/ask` ucundaki ~35 sn'lik tool-calling süresi
 - Roadmap'in "AI ajanından CRUD" kabul kriteri **kısmen** karşılanmıştır (yalnız okuma).
 
 Tamamı ve gerekçeleri: `../zeus-fw/gelistirmeler/23-zeus-ai-mcp.md` → "Bilinen boşluk".
+
+## Üçüncü tool: `searchProducts` (2026-11-30)
+
+Yayın yüzeyi üç salt-okunur tool'a çıktı: `listProducts`, `findProductById`, `searchProducts`.
+Yeni tool `ProductService.searchByName(name)`'i çağırır (ada göre kısmi, büyük/küçük harf
+duyarsız arama). `McpConfig` değişmedi — tool aynı `ProductAiTools` nesnesine eklendiği için
+kayıt satırı onu zaten kapsar; kilit `McpConfigTest`'teki beklenen listedir.
+
+Veri yolu kurala uygundur: `ProductService.searchByName` → `ProductRepository.searchByName`
+(jdbc + jpa impl) → Oracle `PRODUCT_PKG.SEARCH_BY_NAME`. Eşleştirme procedure'dedir
+(`UPPER(name) LIKE '%' || UPPER(TRIM(p_name)) || '%'`); boş/NULL metin tüm kataloğu döner.
+`LIKE` joker karakterleri (`%`, `_`) kaçışlanmaz — salt okunur aramada yalnız daha geniş eşleşme üretir.

@@ -14,6 +14,9 @@ public interface ProductService {
 
     ProductResponse findById(Long id);
 
+    /** Adında {@code name} geçen ürünler (büyük/küçük harf duyarsız); boş/null ad tüm kataloğu döner. */
+    List<ProductResponse> searchByName(String name);
+
     ProductResponse create(ProductRequest request);
 
     ProductResponse update(Long id, ProductRequest request);

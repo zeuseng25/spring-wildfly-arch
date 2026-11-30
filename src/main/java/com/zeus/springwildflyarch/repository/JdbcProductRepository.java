@@ -50,6 +50,11 @@ public class JdbcProductRepository implements ProductRepository {
     }
 
     @Override
+    public List<Product> searchByName(String name) {
+        return sp.getOracleDs().query(PKG, "SEARCH_BY_NAME", CURSOR, ROW_MAPPER, Map.of("P_NAME", name));
+    }
+
+    @Override
     public Product create(Product product) {
         Map<String, Object> out = sp.getOracleDs().execute(PKG, "CREATE_PRODUCT", Map.of(
                 "P_NAME", product.getName(),
