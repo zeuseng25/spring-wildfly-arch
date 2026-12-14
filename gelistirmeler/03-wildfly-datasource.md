@@ -65,5 +65,6 @@ WFLYJCA0001: Bound data source [java:jboss/datasources/ReportingDS]
 
 ## Ek datasource'lar
 
-`CrmDS` ve `ArsivDS` (çoklu datasource örneği) aynı kalıpla tanımlıdır; ayrıntı ve kurulum:
+`CrmDS` ve `ArsivDS` (çoklu datasource örneği) **XA datasource** olarak tanımlıdır — iki
+datasource'a tek transaction'da yazma örneği bunu gerektirir; ayrıntı ve kurulum:
 `22-coklu-datasource.md`.

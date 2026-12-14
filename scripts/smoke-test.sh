@@ -207,6 +207,66 @@ check 404 "GET .../campaigns/olmayan (404)"
 req GET "${DSDEMO}/archived-orders"
 check 200 "GET .../archived-orders (ArsivDS)" '"customerName"[[:space:]]*:[[:space:]]*"Alan Turing".*"totalAmount"[[:space:]]*:[[:space:]]*349\.90?[,}]'
 
+# --- 3d) İKİ datasource'a TEK transaction'da yazma (CrmDS + ArsivDS, sunucuda XA):
+#         arşivleme = CRM'den sil + ARSIV'e ekle. Başarıda ikisi de kalıcı; ARSIV yazması
+#         başarısız olursa (aynı ad ikinci kez → tekil kısıt → 409) CRM'deki silme GERİ ALINIR. ---
+req POST "${DSDEMO}/campaigns" "{\"name\":\"${NAME}-kmp\",\"discountRate\":12.5}"
+check 201 "POST .../campaigns (CrmDS'e yazma)" '"id"'
+K1="$(last_id)"
+req POST "${DSDEMO}/campaigns" '{"name":"","discountRate":150}'
+check 400 "POST .../campaigns geçersiz gövde (400)"
+req POST "${DSDEMO}/campaigns/${K1}/archive"
+check 200 "POST .../campaigns/{id}/archive (iki datasource, tek transaction)" "${NAME}-kmp"
+req GET "${DSDEMO}/campaigns/${K1}"
+check 404 "arşivlenen kampanya CRM'den silindi (404)"
+req GET "${DSDEMO}/archived-campaigns"
+check 200 "arşivlenen kampanya ARSIV'de" "${NAME}-kmp"
+
+req POST "${DSDEMO}/campaigns" "{\"name\":\"${NAME}-kmp\",\"discountRate\":20}"
+check 201 "POST .../campaigns (aynı adla ikinci kampanya)" '"id"'
+K2="$(last_id)"
+req POST "${DSDEMO}/campaigns/${K2}/archive"
+check 409 "aynı adı ikinci kez arşivleme → ARSIV reddeder (409)" '"status"[[:space:]]*:[[:space:]]*409'
+req GET "${DSDEMO}/campaigns/${K2}"
+check 200 "ROLLBACK: CRM'deki silme geri alındı, kampanya yerinde" "\"id\"[[:space:]]*:[[:space:]]*${K2}[,}]"
+req POST "${DSDEMO}/campaigns/${YOK}/archive"
+check 404 "olmayan kampanyayı arşivleme (404)"
+
+req DELETE "${DSDEMO}/campaigns/${K2}";           check 204 "temizlik: CRM kampanyası"
+req DELETE "${DSDEMO}/archived-campaigns/${K1}";  check 204 "temizlik: arşiv kaydı"
+req DELETE "${DSDEMO}/archived-campaigns/${K1}";  check 404 "silinmiş arşiv kaydı (404)"
+
+# --- 3e) Başka datasource'ta yaşayan TAM CRUD yığını: Supplier (TedarikDS / TEDARIK şeması).
+#         Tablo da SUPPLIER_PKG da yalnız orada; repository her çağrıda sp.ds("TedarikDS") kullanır. ---
+SUPS="${BASE_URL}/api/suppliers"
+req GET "${SUPS}"
+check 200 "GET /api/suppliers (TedarikDS, hazır veri)" 'Anadolu Elektronik'
+req POST "${SUPS}" "{\"name\":\"${NAME}-ted\"}"
+check 201 "POST /api/suppliers (city boş → null, createdAt DB'den)" '"city"[[:space:]]*:[[:space:]]*null.*"createdAt"[[:space:]]*:[[:space:]]*"2'
+SUP_ID="$(last_id)"
+req PUT "${SUPS}/${SUP_ID}" "{\"name\":\"${NAME}-ted2\",\"city\":\"Bursa\"}"
+check 200 "PUT /api/suppliers/{id}" '"city"[[:space:]]*:[[:space:]]*"Bursa"'
+req GET "${SUPS}/${SUP_ID}";            check 200 "GET /api/suppliers/{id}" "${NAME}-ted2"
+req POST "${SUPS}" '{"name":""}';       check 400 "POST /api/suppliers boş ad (400)"
+req GET "${SUPS}/${YOK}";               check 404 "GET /api/suppliers/olmayan (404)"
+req DELETE "${SUPS}/${SUP_ID}";         check 204 "DELETE /api/suppliers/{id}"
+req DELETE "${SUPS}/${SUP_ID}";         check 404 "DELETE /api/suppliers/silinmiş (404)"
+
+# --- 3f) İkinci "başka datasource" yığını: Warehouse (DepoDS / DEPO şeması) ---
+WHS="${BASE_URL}/api/warehouses"
+req GET "${WHS}"
+check 200 "GET /api/warehouses (DepoDS, hazır veri)" 'Gebze Ana Depo'
+req POST "${WHS}" "{\"name\":\"${NAME}-depo\",\"capacity\":250}"
+check 201 "POST /api/warehouses (createdAt DB'den)" '"capacity"[[:space:]]*:[[:space:]]*250[,}].*"createdAt"[[:space:]]*:[[:space:]]*"2'
+WH_ID="$(last_id)"
+req PUT "${WHS}/${WH_ID}" "{\"name\":\"${NAME}-depo2\",\"capacity\":300}"
+check 200 "PUT /api/warehouses/{id}" '"capacity"[[:space:]]*:[[:space:]]*300[,}]'
+req GET "${WHS}/${WH_ID}";                            check 200 "GET /api/warehouses/{id}" "${NAME}-depo2"
+req POST "${WHS}" '{"name":"x","capacity":-1}';       check 400 "POST /api/warehouses negatif kapasite (400)"
+req GET "${WHS}/${YOK}";                              check 404 "GET /api/warehouses/olmayan (404)"
+req DELETE "${WHS}/${WH_ID}";                         check 204 "DELETE /api/warehouses/{id}"
+req DELETE "${WHS}/${WH_ID}";                         check 404 "DELETE /api/warehouses/silinmiş (404)"
+
 # --- 4) Log taraması (SERVER_LOG verildiyse): test sırasında düşen yeni hatalar ---
 if [[ -n "${SERVER_LOG:-}" && -r "${SERVER_LOG}" ]]; then
     STEP=$((STEP + 1))

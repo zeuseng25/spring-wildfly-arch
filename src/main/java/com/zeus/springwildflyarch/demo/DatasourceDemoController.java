@@ -1,11 +1,17 @@
 package com.zeus.springwildflyarch.demo;
 
-import com.zeus.framework.base.ResourceNotFoundException;
 import com.zeus.framework.database.sp.StoredProcedureExecutors;
 import com.zeus.springwildflyarch.model.Product;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
@@ -27,6 +33,9 @@ import java.util.Map;
  * seçememeli). CAMPAIGN_PKG yalnız CRM'de, ARCHIVE_PKG yalnız ARSIV'de vardır: çağrı yanlış
  * datasource'a giderse procedure bulunamaz ve hata verir.
  *
+ * <p>Yazma uçları {@link CampaignArchiveService}'tedir; {@code /campaigns/{id}/archive} iki
+ * datasource'a TEK transaction'da yazar (sunucuda XA datasource gerektirir).
+ *
  * <p>Lokal (gömülü) profilde tek veritabanı olduğundan CRM/ARSIV uçları çalışmaz.
  */
 @RestController
@@ -41,9 +50,11 @@ public class DatasourceDemoController {
     private static final String CUR = "P_CUR";
 
     private final StoredProcedureExecutors sp;
+    private final CampaignArchiveService kampanyaServisi;
 
-    public DatasourceDemoController(StoredProcedureExecutors sp) {
+    public DatasourceDemoController(StoredProcedureExecutors sp, CampaignArchiveService kampanyaServisi) {
         this.sp = sp;
+        this.kampanyaServisi = kampanyaServisi;
     }
 
     /** Her datasource'tan bir satır sayısı — dördü tek istekte. */
@@ -64,8 +75,37 @@ public class DatasourceDemoController {
 
     @GetMapping("/campaigns/{id}")
     public Campaign kampanya(@PathVariable Long id) {
-        return sp.ds(CRM_DS).queryOne("CAMPAIGN_PKG", "GET_BY_ID", CUR, Campaign.class, Map.of("P_ID", id))
-                .orElseThrow(() -> new ResourceNotFoundException("Campaign bulunamadı: id=" + id));
+        return kampanyaServisi.kampanya(id);
+    }
+
+    /** Tek datasource'a (CrmDS) yazma. */
+    @PostMapping("/campaigns")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Campaign kampanyaOlustur(@Valid @RequestBody CampaignRequest istek) {
+        return kampanyaServisi.olustur(istek);
+    }
+
+    /** İKİ datasource'a tek transaction'da yazma: CrmDS'ten sil + ArsivDS'e ekle (ya ikisi ya hiçbiri). */
+    @PostMapping("/campaigns/{id}/archive")
+    public ArchivedCampaign kampanyaArsivle(@PathVariable Long id) {
+        return kampanyaServisi.arsivle(id);
+    }
+
+    @DeleteMapping("/campaigns/{id}")
+    public ResponseEntity<Void> kampanyaSil(@PathVariable Long id) {
+        kampanyaServisi.kampanyaSil(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/archived-campaigns")
+    public List<ArchivedCampaign> arsivlenmisKampanyalar() {
+        return kampanyaServisi.arsivlenmisKampanyalar();
+    }
+
+    @DeleteMapping("/archived-campaigns/{id}")
+    public ResponseEntity<Void> arsivdenSil(@PathVariable Long id) {
+        kampanyaServisi.arsivdenSil(id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/archived-orders")

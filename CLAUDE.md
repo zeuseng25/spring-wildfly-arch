@@ -104,7 +104,11 @@ yazmaz**: `query(..., Hedef.class)` ile otomatik mapler. Detay: `gelistirmeler/2
 datasource **WildFly'da tanımlanır** (uygulama property'sinde DEĞİL) ve kodda adıyla seçilir:
 `sp.ds("CrmDS")` → `java:jboss/datasources/CrmDS`. Bu ortamda ek olarak `CrmDS` (CRM şeması) ve
 `ArsivDS` (ARSIV şeması) tanımlıdır; örnek `demo/DatasourceDemoController`, veri
-`db/ek-veritabanlari.sql`. Detay: `gelistirmeler/22-coklu-datasource.md`.
+`db/ek-veritabanlari.sql`. İkisi WildFly'da **XA** datasource'tur: `demo/CampaignArchiveService.arsivle`
+iki datasource'a tek `@Transactional` içinde yazar (XA değilse WildFly 500 verir).
+`TedarikDS` (TEDARIK şeması) üzerinde tam CRUD yığını: `Supplier` + `JdbcSupplierRepository` (`/api/suppliers`)
+ve `DepoDS` (DEPO şeması) üzerinde `Warehouse` + `JdbcWarehouseRepository` (`/api/warehouses`)
+— başka datasource'ta yaşayan yeni bir model için izlenecek kalıp. Detay: `gelistirmeler/22-coklu-datasource.md`.
 
 Yeni bir veri erişim metodu eklerken: önce PL/SQL procedure'ü `procedures.sql`'e ekle, Oracle'a uygula, sonra `ProductRepository` arayüzüne metot + her iki impl'e çağrı ekle.
 
@@ -173,7 +177,7 @@ IntelliJ: Spring Boot run config → Active profiles `local` (Oracle container a
 
 - **Oracle (Docker):** container `fw-batch-oracle`, kullanıcı/şifre `ABC`/`ABC`, PDB `FREEPDB1`, port 1521. URL: `jdbc:oracle:thin:@//localhost:1521/FREEPDB1`.
   - Şema uygula: `docker exec -i fw-batch-oracle sqlplus -s ABC/ABC@//localhost:1521/FREEPDB1 < src/main/resources/db/schema.sql` (önce schema, sonra procedures).
-- **Ek veritabanları (çoklu datasource örneği):** şemalar `CRM`/`crm` ve `ARSIV`/`arsiv` (FREEPDB1); WildFly datasource'ları `CrmDS`, `ArsivDS`. Kurulum: `gelistirmeler/22-coklu-datasource.md`.
+- **Ek veritabanları (çoklu datasource örneği):** şemalar `CRM`/`crm`, `ARSIV`/`arsiv`, `TEDARIK`/`tedarik`, `DEPO`/`depo` (FREEPDB1); WildFly datasource'ları `CrmDS`, `ArsivDS`, `TedarikDS`, `DepoDS`. Kurulum: `gelistirmeler/22-coklu-datasource.md`.
 - **WildFly datasource:** JNDI `java:jboss/datasources/OracleDS`, Oracle JDBC module `com.oracle.ojdbc` (ojdbc17). Tanım: WildFly `standalone.xml`.
 - **WildFly yönetim konsolu:** http://localhost:9990/console/index.html — kullanıcı `admin` / şifre `Wildfly@123` (ManagementRealm). Hesap `add-user.sh` ile oluşturuldu; değiştirmek için `$WILDFLY_HOME/bin/add-user.sh -u admin -p 'YeniSifre'`.
 - **Test:** `@SpringBootTest` context-load testi gömülü **H2** ile çalışır (`src/test/resources/application.properties`); WildFly/JNDI gerekmez.

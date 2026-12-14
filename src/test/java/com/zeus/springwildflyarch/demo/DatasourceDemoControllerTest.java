@@ -5,6 +5,7 @@ import com.zeus.framework.database.sp.StoredProcedureExecutor;
 import com.zeus.framework.database.sp.StoredProcedureExecutors;
 import com.zeus.springwildflyarch.model.Product;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.jdbc.core.DataClassRowMapper;
 
 import java.math.BigDecimal;
@@ -18,7 +19,11 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -29,9 +34,10 @@ class DatasourceDemoControllerTest {
     private final StoredProcedureExecutor crm = mock(StoredProcedureExecutor.class);
     private final StoredProcedureExecutor arsiv = mock(StoredProcedureExecutor.class);
     private final StoredProcedureExecutor rapor = mock(StoredProcedureExecutor.class);
-    private final DatasourceDemoController controller = new DatasourceDemoController(
-            new StoredProcedureExecutors(() -> varsayilan, () -> varsayilan,
-                    ad -> Map.of("CrmDS", crm, "ArsivDS", arsiv, "ReportingDS", rapor).get(ad)));
+    private final StoredProcedureExecutors sp = new StoredProcedureExecutors(() -> varsayilan, () -> varsayilan,
+            ad -> Map.of("CrmDS", crm, "ArsivDS", arsiv, "ReportingDS", rapor).get(ad));
+    private final CampaignArchiveService servis = new CampaignArchiveService(sp);
+    private final DatasourceDemoController controller = new DatasourceDemoController(sp, servis);
 
     private static final Campaign YAZ = new Campaign(1L, "Yaz", new BigDecimal("15.00"), LocalDateTime.MIN);
 
@@ -57,6 +63,32 @@ class DatasourceDemoControllerTest {
         assertThat(controller.kampanya(1L)).isEqualTo(YAZ);
         assertThatThrownBy(() -> controller.kampanya(9L)).isInstanceOf(ResourceNotFoundException.class);
         verifyNoInteractions(varsayilan, arsiv, rapor);
+    }
+
+    @Test
+    void arsivlemeOnceCrmdenSilerSonraArsiveYazar() {
+        when(crm.queryOne("CAMPAIGN_PKG", "GET_BY_ID", "P_CUR", Campaign.class, Map.of("P_ID", 1L)))
+                .thenReturn(Optional.of(YAZ));
+        when(crm.execute("CAMPAIGN_PKG", "DELETE_CAMPAIGN", Map.of("P_ID", 1L))).thenReturn(Map.of("P_ROWS", 1));
+
+        ArchivedCampaign sonuc = servis.arsivle(1L);
+
+        assertThat(sonuc.name()).isEqualTo("Yaz");
+        InOrder sira = inOrder(crm, arsiv);
+        sira.verify(crm).execute("CAMPAIGN_PKG", "DELETE_CAMPAIGN", Map.of("P_ID", 1L));
+        sira.verify(arsiv).execute("ARCHIVE_PKG", "ADD_CAMPAIGN",
+                Map.of("P_ID", 1L, "P_NAME", "Yaz", "P_DISCOUNT_RATE", new BigDecimal("15.00")));
+        verifyNoInteractions(varsayilan, rapor);
+    }
+
+    @Test
+    void olmayanKampanyaArsivlenmezHicbirSeyYazilmaz() {
+        when(crm.queryOne("CAMPAIGN_PKG", "GET_BY_ID", "P_CUR", Campaign.class, Map.of("P_ID", 9L)))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servis.arsivle(9L)).isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(arsiv);
+        verify(crm, never()).execute(any(), any(), any());
     }
 
     @Test
