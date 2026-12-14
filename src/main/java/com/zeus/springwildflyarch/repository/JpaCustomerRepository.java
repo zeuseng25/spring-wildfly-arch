@@ -29,7 +29,7 @@ public class JpaCustomerRepository implements CustomerRepository {
 
     @Override
     public Optional<Customer> findById(Long id) {
-        return sp.query("CUSTOMER_PKG.GET_BY_ID", Customer.class, id).stream().findFirst();
+        return sp.queryOne("CUSTOMER_PKG.GET_BY_ID", Customer.class, id);
     }
 
     @Override

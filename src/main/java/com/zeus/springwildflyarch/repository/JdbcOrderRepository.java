@@ -34,8 +34,7 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public Optional<Order> findById(Long id) {
-        return sp.getOracleDs().query(PKG, "GET_BY_ID", CURSOR, Order.class, Map.of("P_ID", id))
-                .stream().findFirst();
+        return sp.getOracleDs().queryOne(PKG, "GET_BY_ID", CURSOR, Order.class, Map.of("P_ID", id));
     }
 
     @Override

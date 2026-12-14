@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -78,8 +79,8 @@ class JpaRepositoryParametreTest {
     void okumalarEntitySinifiylaVeIdyleCagirir() {
         Order kayit = Order.builder().id(42L).build();
         when(sp.query("ORDER_PKG.GET_ALL", Order.class)).thenReturn(List.of(kayit));
-        when(sp.query("ORDER_PKG.GET_BY_ID", Order.class, 42L)).thenReturn(List.of(kayit));
-        when(sp.query("ORDER_PKG.GET_BY_ID", Order.class, 9L)).thenReturn(List.of());
+        when(sp.queryOne("ORDER_PKG.GET_BY_ID", Order.class, 42L)).thenReturn(Optional.of(kayit));
+        when(sp.queryOne("ORDER_PKG.GET_BY_ID", Order.class, 9L)).thenReturn(Optional.empty());
         JpaOrderRepository repo = new JpaOrderRepository(sp);
 
         assertThat(repo.findAll()).containsExactly(kayit);

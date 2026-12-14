@@ -32,8 +32,7 @@ public class JpaProductRepository implements ProductRepository {
 
     @Override
     public Optional<Product> findById(Long id) {
-        return sp.query("PRODUCT_PKG.GET_BY_ID", Product.class, id)
-                .stream().findFirst();
+        return sp.queryOne("PRODUCT_PKG.GET_BY_ID", Product.class, id);
     }
 
     @Override

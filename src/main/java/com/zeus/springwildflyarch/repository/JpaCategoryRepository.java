@@ -29,7 +29,7 @@ public class JpaCategoryRepository implements CategoryRepository {
 
     @Override
     public Optional<Category> findById(Long id) {
-        return sp.query("CATEGORY_PKG.GET_BY_ID", Category.class, id).stream().findFirst();
+        return sp.queryOne("CATEGORY_PKG.GET_BY_ID", Category.class, id);
     }
 
     @Override

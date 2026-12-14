@@ -34,8 +34,7 @@ public class JdbcCustomerRepository implements CustomerRepository {
 
     @Override
     public Optional<Customer> findById(Long id) {
-        return sp.getOracleDs().query(PKG, "GET_BY_ID", CURSOR, Customer.class, Map.of("P_ID", id))
-                .stream().findFirst();
+        return sp.getOracleDs().queryOne(PKG, "GET_BY_ID", CURSOR, Customer.class, Map.of("P_ID", id));
     }
 
     @Override

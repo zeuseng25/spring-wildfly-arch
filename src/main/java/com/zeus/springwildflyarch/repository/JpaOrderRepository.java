@@ -29,7 +29,7 @@ public class JpaOrderRepository implements OrderRepository {
 
     @Override
     public Optional<Order> findById(Long id) {
-        return sp.query("ORDER_PKG.GET_BY_ID", Order.class, id).stream().findFirst();
+        return sp.queryOne("ORDER_PKG.GET_BY_ID", Order.class, id);
     }
 
     @Override

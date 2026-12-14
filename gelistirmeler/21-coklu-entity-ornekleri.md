@@ -24,6 +24,9 @@ Her entity `Product` ile aynı katmanlardan oluşur: `controller` → `service` 
 return sp.getOracleDs().query(PKG, "GET_ALL", CURSOR, Customer.class);
 ```
 
+Tek satır dönen çağrılar (`findById`) `queryOne(...)` kullanır: `Optional` döner, birden çok satır
+gelirse hata verir (`.stream().findFirst()` yazılmaz).
+
 Kolon → alan eşlemesi adla yapılır; alt çizgi ve büyük/küçük harf fark etmez. Yeni bir alan
 eklenince yalnız procedure'ün `SELECT` listesi ve sınıf değişir.
 
