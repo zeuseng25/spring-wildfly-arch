@@ -183,6 +183,30 @@ req DELETE "${API}/${PRD_ID}";    check 204 "DELETE /api/products/{id} (sipariş
 req DELETE "${CATS}/${CAT_ID}";   check 204 "DELETE /api/categories/{id}"
 req GET "${CATS}/${CAT_ID}";      check 404 "GET silinen kategori (404)"
 
+# --- 3c) Çoklu datasource: tek uygulama, WildFly'da tanımlı dört datasource. Seçilmeyen çağrı
+#         varsayılana (OracleDS), sp.ds("CrmDS") / sp.ds("ArsivDS") / sp.ds("ReportingDS") adıyla
+#         seçilene gider. CAMPAIGN_PKG yalnız CRM'de, ARCHIVE_PKG yalnız ARSIV'de var → yanlış
+#         datasource'a giden çağrı 500 olurdu. Veri: db/ek-veritabanlari.sql ---
+DSDEMO="${BASE_URL}/api/demo/datasource"
+req GET "${DSDEMO}"
+check 200 "GET /api/demo/datasource (4 datasource tek istekte)" '"CrmDS"[[:space:]]*:[[:space:]]*3[,}].*"ArsivDS"[[:space:]]*:[[:space:]]*2[,}]'
+STEP=$((STEP + 1))
+V="$(sed -n 's/.*"varsayilan"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "${BODY}")"
+A="$(sed -n 's/.*"ReportingDS"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "${BODY}")"
+if [[ -n "${V}" && "${V}" == "${A}" ]]; then
+    echo "✅ [${STEP}] varsayılan ve ReportingDS aynı şemaya bakıyor, sayılar eşit (${V})"
+else
+    echo "❌ [${STEP}] datasource sayıları farklı/eksik: varsayilan='${V}' ReportingDS='${A}'"; FAIL=1
+fi
+req GET "${DSDEMO}/campaigns"
+check 200 "GET .../campaigns (CrmDS, record + alt çizgili kolon)" '"discountRate"[[:space:]]*:[[:space:]]*10\.50?[,}].*"startsAt"[[:space:]]*:[[:space:]]*"2026-12-20'
+req GET "${DSDEMO}/campaigns/2"
+check 200 "GET .../campaigns/2 (CrmDS, queryOne)" 'Okula'
+req GET "${DSDEMO}/campaigns/${YOK}"
+check 404 "GET .../campaigns/olmayan (404)"
+req GET "${DSDEMO}/archived-orders"
+check 200 "GET .../archived-orders (ArsivDS)" '"customerName"[[:space:]]*:[[:space:]]*"Alan Turing".*"totalAmount"[[:space:]]*:[[:space:]]*349\.90?[,}]'
+
 # --- 4) Log taraması (SERVER_LOG verildiyse): test sırasında düşen yeni hatalar ---
 if [[ -n "${SERVER_LOG:-}" && -r "${SERVER_LOG}" ]]; then
     STEP=$((STEP + 1))

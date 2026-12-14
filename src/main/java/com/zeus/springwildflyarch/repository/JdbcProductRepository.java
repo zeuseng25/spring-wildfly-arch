@@ -12,9 +12,9 @@ import java.util.Optional;
 /**
  * Spring JDBC implementasyonu (VARSAYILAN — app.repository.impl=jdbc veya tanımsız).
  *
- * <p>Datasource'u {@link StoredProcedureExecutors}'ın isimli getter'ıyla seçer: {@code sp.getOracleDs()}.
- * Böylece hangi veritabanına gidildiği çağrı yerinde açıktır; başka bir repository {@code sp.getReportDs()}
- * ile ReportingDS'i seçer. Datasource'ları zeus-database yönetir — app'te datasource bean'i / JNDI kodu /
+ * <p>Datasource SEÇMEZ → {@link StoredProcedureExecutors} varsayılanı (OracleDS) kullanır: {@code sp.query(...)}.
+ * Böylece hangi veritabanına gidildiği çağrı yerinde açıktır; başka bir repository {@code sp.ds("ad")}
+ * ile kendi datasource'unu seçer. Datasource'ları zeus-database yönetir — app'te datasource bean'i / JNDI kodu /
  * property'si YOKTUR. Oracle PRODUCT_PKG procedure'lerini çağırır; REF CURSOR satırları
  * {@code Product.class} verilerek otomatik maplenir (kolon adı → alan adı; elle RowMapper yok), OUT → map.
  */
@@ -33,22 +33,22 @@ public class JdbcProductRepository implements ProductRepository {
 
     @Override
     public List<Product> findAll() {
-        return sp.getOracleDs().query(PKG, "GET_ALL", CURSOR, Product.class);
+        return sp.query(PKG, "GET_ALL", CURSOR, Product.class);
     }
 
     @Override
     public Optional<Product> findById(Long id) {
-        return sp.getOracleDs().queryOne(PKG, "GET_BY_ID", CURSOR, Product.class, Map.of("P_ID", id));
+        return sp.queryOne(PKG, "GET_BY_ID", CURSOR, Product.class, Map.of("P_ID", id));
     }
 
     @Override
     public List<Product> searchByName(String name) {
-        return sp.getOracleDs().query(PKG, "SEARCH_BY_NAME", CURSOR, Product.class, Map.of("P_NAME", name));
+        return sp.query(PKG, "SEARCH_BY_NAME", CURSOR, Product.class, Map.of("P_NAME", name));
     }
 
     @Override
     public Product create(Product product) {
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "CREATE_PRODUCT", Map.of(
+        Map<String, Object> out = sp.execute(PKG, "CREATE_PRODUCT", Map.of(
                 "P_NAME", product.getName(),
                 "P_PRICE", product.getPrice(),
                 "P_STOCK", product.getStock()));
@@ -58,7 +58,7 @@ public class JdbcProductRepository implements ProductRepository {
 
     @Override
     public boolean update(Long id, Product product) {
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "UPDATE_PRODUCT", Map.of(
+        Map<String, Object> out = sp.execute(PKG, "UPDATE_PRODUCT", Map.of(
                 "P_ID", id,
                 "P_NAME", product.getName(),
                 "P_PRICE", product.getPrice(),
@@ -68,7 +68,7 @@ public class JdbcProductRepository implements ProductRepository {
 
     @Override
     public boolean delete(Long id) {
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "DELETE_PRODUCT", Map.of("P_ID", id));
+        Map<String, Object> out = sp.execute(PKG, "DELETE_PRODUCT", Map.of("P_ID", id));
         return ((Number) out.get("P_ROWS")).intValue() > 0;
     }
 }

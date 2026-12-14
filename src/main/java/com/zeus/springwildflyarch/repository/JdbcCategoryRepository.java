@@ -29,17 +29,17 @@ public class JdbcCategoryRepository implements CategoryRepository {
 
     @Override
     public List<Category> findAll() {
-        return sp.getOracleDs().query(PKG, "GET_ALL", CURSOR, Category.class);
+        return sp.query(PKG, "GET_ALL", CURSOR, Category.class);
     }
 
     @Override
     public Optional<Category> findById(Long id) {
-        return sp.getOracleDs().queryOne(PKG, "GET_BY_ID", CURSOR, Category.class, Map.of("P_ID", id));
+        return sp.queryOne(PKG, "GET_BY_ID", CURSOR, Category.class, Map.of("P_ID", id));
     }
 
     @Override
     public Category create(Category category) {
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "CREATE_CATEGORY", params(category));
+        Map<String, Object> out = sp.execute(PKG, "CREATE_CATEGORY", params(category));
         category.setId(((Number) out.get("P_ID")).longValue());
         return category;
     }
@@ -48,13 +48,13 @@ public class JdbcCategoryRepository implements CategoryRepository {
     public boolean update(Long id, Category category) {
         Map<String, Object> p = params(category);
         p.put("P_ID", id);
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "UPDATE_CATEGORY", p);
+        Map<String, Object> out = sp.execute(PKG, "UPDATE_CATEGORY", p);
         return ((Number) out.get("P_ROWS")).intValue() > 0;
     }
 
     @Override
     public boolean delete(Long id) {
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "DELETE_CATEGORY", Map.of("P_ID", id));
+        Map<String, Object> out = sp.execute(PKG, "DELETE_CATEGORY", Map.of("P_ID", id));
         return ((Number) out.get("P_ROWS")).intValue() > 0;
     }
 

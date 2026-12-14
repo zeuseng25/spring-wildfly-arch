@@ -62,3 +62,8 @@ WFLYJCA0001: Bound data source [java:jboss/datasources/ReportingDS]
 ## İlgili
 - Oracle module: `02-wildfly-oracle-module.md`
 - Deployment: `06-wildfly-deployment.md`
+
+## Ek datasource'lar
+
+`CrmDS` ve `ArsivDS` (çoklu datasource örneği) aynı kalıpla tanımlıdır; ayrıntı ve kurulum:
+`22-coklu-datasource.md`.

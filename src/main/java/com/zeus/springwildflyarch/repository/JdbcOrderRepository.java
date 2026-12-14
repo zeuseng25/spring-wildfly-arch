@@ -29,17 +29,17 @@ public class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public List<Order> findAll() {
-        return sp.getOracleDs().query(PKG, "GET_ALL", CURSOR, Order.class);
+        return sp.query(PKG, "GET_ALL", CURSOR, Order.class);
     }
 
     @Override
     public Optional<Order> findById(Long id) {
-        return sp.getOracleDs().queryOne(PKG, "GET_BY_ID", CURSOR, Order.class, Map.of("P_ID", id));
+        return sp.queryOne(PKG, "GET_BY_ID", CURSOR, Order.class, Map.of("P_ID", id));
     }
 
     @Override
     public Order create(Order order) {
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "CREATE_ORDER", params(order));
+        Map<String, Object> out = sp.execute(PKG, "CREATE_ORDER", params(order));
         order.setId(((Number) out.get("P_ID")).longValue());
         return order;
     }
@@ -48,13 +48,13 @@ public class JdbcOrderRepository implements OrderRepository {
     public boolean update(Long id, Order order) {
         Map<String, Object> p = params(order);
         p.put("P_ID", id);
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "UPDATE_ORDER", p);
+        Map<String, Object> out = sp.execute(PKG, "UPDATE_ORDER", p);
         return ((Number) out.get("P_ROWS")).intValue() > 0;
     }
 
     @Override
     public boolean delete(Long id) {
-        Map<String, Object> out = sp.getOracleDs().execute(PKG, "DELETE_ORDER", Map.of("P_ID", id));
+        Map<String, Object> out = sp.execute(PKG, "DELETE_ORDER", Map.of("P_ID", id));
         return ((Number) out.get("P_ROWS")).intValue() > 0;
     }
 

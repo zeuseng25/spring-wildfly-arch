@@ -11,7 +11,6 @@ import org.mockito.ArgumentCaptor;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -78,11 +77,12 @@ class JdbcRepositoryParametreTest {
     @Test
     void okumalarElleMapperYerineHedefSinifiVerir() {
         Category kayit = Category.builder().id(1L).name("A").build();
-        when(exec.query("CATEGORY_PKG", "GET_ALL", "P_CUR", Category.class)).thenReturn(List.of(kayit));
-        when(exec.queryOne("CATEGORY_PKG", "GET_BY_ID", "P_CUR", Category.class, Map.of("P_ID", 1L)))
-                .thenReturn(Optional.of(kayit));
-        when(exec.queryOne("CATEGORY_PKG", "GET_BY_ID", "P_CUR", Category.class, Map.of("P_ID", 2L)))
-                .thenReturn(Optional.empty());
+        // Datasource seçilmediği için çağrılar varsayılan executor'ın temel imzasına iner
+        when(exec.query("CATEGORY_PKG", "GET_ALL", "P_CUR", Category.class, Map.of())).thenReturn(List.of(kayit));
+        when(exec.query("CATEGORY_PKG", "GET_BY_ID", "P_CUR", Category.class, Map.of("P_ID", 1L)))
+                .thenReturn(List.of(kayit));
+        when(exec.query("CATEGORY_PKG", "GET_BY_ID", "P_CUR", Category.class, Map.of("P_ID", 2L)))
+                .thenReturn(List.of());
         JdbcCategoryRepository repo = new JdbcCategoryRepository(sp);
 
         assertThat(repo.findAll()).containsExactly(kayit);
