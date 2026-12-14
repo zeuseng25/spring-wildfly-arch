@@ -2,6 +2,8 @@ package com.zeus.springwildflyarch.controller;
 
 import com.zeus.framework.base.ResourceNotFoundException;
 import com.zeus.springwildflyarch.dto.BulkMovementResponse;
+import com.zeus.springwildflyarch.dto.ShipmentPlanRequest;
+import com.zeus.springwildflyarch.dto.ShipmentPlanResponse;
 import com.zeus.springwildflyarch.model.NetStock;
 import com.zeus.springwildflyarch.model.StockMovementInput;
 import com.zeus.springwildflyarch.repository.JdbcStockRepository;
@@ -44,6 +46,12 @@ public class StockController {
     @PostMapping("/movements/bulk")
     public BulkMovementResponse addMovements(@RequestBody List<StockMovementInput> movements) {
         return stock.addMovements(movements);
+    }
+
+    /** İÇ İÇE obje listesi + metin listesi girdi; iç içe obje listesi + metin listesi + cursor çıktı. */
+    @PostMapping("/shipment-plan")
+    public ShipmentPlanResponse planShipments(@Valid @RequestBody ShipmentPlanRequest request) {
+        return stock.planShipments(request.shipments(), request.warehouses());
     }
 
     @DeleteMapping("/movements/{id}")

@@ -311,6 +311,15 @@ done
 req DELETE "${STK}/movements/${M1}"
 check 404 "silinmiş stok hareketi (404)"
 
+# İÇ İÇE obje (obje içinde obje + obje içinde liste) ve SYS.ODCIVARCHAR2LIST — girdi ve çıktı; veri yazmaz
+PLAN='{"warehouses":["GEBZE","ANKARA"],"shipments":[{"productId":1,"quantity":5,"location":{"warehouse":"GEBZE","shelf":"A-1"},"tags":["kirilgan","acil"]},{"productId":2,"quantity":20,"location":{"warehouse":"GEBZE","shelf":"B-7"},"tags":null},{"productId":4,"quantity":3,"location":{"warehouse":"IZMIR","shelf":"C-2"},"tags":[]},{"productId":3,"quantity":9,"location":null,"tags":null}]}'
+req POST "${STK}/shipment-plan" "${PLAN}"
+check 200 "iç içe obje listesi çıktı: iç obje + iç liste (ONAYLI eklendi)" "\"accepted\"${N}\\[\\{\"productId\"${N}1,.*\"shelf\"${N}\"A-1\"\\},\"tags\"${N}\\[\"kirilgan\",\"acil\",\"ONAYLI\"\\]"
+check 200 "null iç liste girdi → çıktıda yalnız ONAYLI" "\"shelf\"${N}\"B-7\"\\},\"tags\"${N}\\[\"ONAYLI\"\\]"
+check 200 "metin listesi girdi/çıktı (SYS.ODCIVARCHAR2LIST) + cursor" "\"skippedWarehouses\"${N}\\[\"IZMIR\"\\],.*\"warehouse\"${N}\"GEBZE\",\"shipmentCount\"${N}2,\"totalQuantity\"${N}25"
+req POST "${STK}/shipment-plan" '{"warehouses":["GEBZE"]}'
+check 400 "sevkiyat planı: eksik gövde (400)"
+
 # --- 4) Log taraması (SERVER_LOG verildiyse): test sırasında düşen yeni hatalar ---
 if [[ -n "${SERVER_LOG:-}" && -r "${SERVER_LOG}" ]]; then
     STEP=$((STEP + 1))

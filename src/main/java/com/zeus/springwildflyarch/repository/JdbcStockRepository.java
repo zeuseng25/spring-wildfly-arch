@@ -1,10 +1,14 @@
 package com.zeus.springwildflyarch.repository;
 
 import com.zeus.framework.database.sp.StoredProcedureExecutors;
+import com.zeus.framework.database.sp.StoredProcedureResult;
 import com.zeus.framework.database.sp.ZeusSqlTypes;
 import com.zeus.springwildflyarch.dto.BulkMovementResponse;
+import com.zeus.springwildflyarch.dto.ShipmentPlanResponse;
 import com.zeus.springwildflyarch.model.NetStock;
+import com.zeus.springwildflyarch.model.Shipment;
 import com.zeus.springwildflyarch.model.StockMovementInput;
+import com.zeus.springwildflyarch.model.WarehouseTotal;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -29,6 +33,8 @@ public class JdbcStockRepository {
     private static final String MOVEMENT_TAB = "STOK.MOVEMENT_TAB";   // obje listesi
     private static final String ID_LIST_T = "STOK.ID_LIST_T";         // şemada tanımlı sayı listesi
     private static final String ODCI_NUMBERS = "SYS.ODCINUMBERLIST";  // Oracle'ın hazır sayı listesi
+    private static final String ODCI_STRINGS = "SYS.ODCIVARCHAR2LIST"; // Oracle'ın hazır metin listesi
+    private static final String SHIPMENT_TAB = "STOK.SHIPMENT_TAB";   // İÇ İÇE obje listesi
 
     private final StoredProcedureExecutors sp;
 
@@ -63,6 +69,20 @@ public class JdbcStockRepository {
         Map<String, Object> out = sp.execute("STOK.LAST_MOVEMENT",
                 Map.of("P_PRODUCT_IDS", ZeusSqlTypes.array(ID_LIST_T, productIds)));
         return Optional.ofNullable(ZeusSqlTypes.toObject(out.get("P_LAST"), StockMovementInput.class));
+    }
+
+    /**
+     * İÇ İÇE obje listesi + hazır METİN listesi (SYS.ODCIVARCHAR2LIST) girdi; iç içe obje listesi,
+     * metin listesi ve REF CURSOR çıktı — hepsi tek çağrıda. Veri yazmaz.
+     */
+    public ShipmentPlanResponse planShipments(List<Shipment> shipments, List<String> warehouses) {
+        StoredProcedureResult<WarehouseTotal> r = sp.queryWithOut("STOK.PLAN_SHIPMENTS", "P_CUR", WarehouseTotal.class,
+                Map.of("P_SHIPMENTS", ZeusSqlTypes.array(SHIPMENT_TAB, shipments),
+                        "P_WAREHOUSES", ZeusSqlTypes.array(ODCI_STRINGS, warehouses)));
+        return new ShipmentPlanResponse(
+                r.list("P_ACCEPTED", Shipment.class),
+                r.list("P_SKIPPED", String.class),
+                r.rows());
     }
 
     public boolean deleteMovement(Long id) {

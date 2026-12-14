@@ -181,6 +181,78 @@ GRANT EXECUTE ON stok.net_stock TO abc;
 GRANT EXECUTE ON stok.last_movement TO abc;
 GRANT EXECUTE ON stok.delete_movement TO abc;
 
+-- ---------------------------------------------------------------------------- STOK: iç içe tipler
+-- OBJE İÇİNDE OBJE (location) ve OBJE İÇİNDE LİSTE (tags); ayrıca Oracle'ın hazır METİN listesi
+-- SYS.ODCIVARCHAR2LIST hem attribute, hem girdi, hem çıktı olarak.
+CREATE TYPE stok.location_t AS OBJECT (
+    warehouse  VARCHAR2(50),
+    shelf      VARCHAR2(20)
+);
+/
+CREATE TYPE stok.shipment_t AS OBJECT (
+    product_id  NUMBER(19),
+    quantity    NUMBER(10),
+    location    stok.location_t,
+    tags        SYS.ODCIVARCHAR2LIST
+);
+/
+CREATE TYPE stok.shipment_tab AS TABLE OF stok.shipment_t;
+/
+GRANT EXECUTE ON stok.location_t TO abc;
+GRANT EXECUTE ON stok.shipment_t TO abc;
+GRANT EXECUTE ON stok.shipment_tab TO abc;
+
+-- Sevkiyat planı (veri yazmaz; salt hesap).
+--   IN   p_shipments   : iç içe obje listesi
+--   IN   p_warehouses  : izin verilen depolar (hazır METİN listesi)
+--   OUT  p_accepted    : deposu izinli olan sevkiyatlar; etiketlerine 'ONAYLI' eklenir (iç içe obje listesi)
+--   OUT  p_skipped     : izinli olmayan depo adları, tekrarsız (hazır METİN listesi)
+--   OUT  p_cur         : kabul edilenlerin depo bazında toplamı
+CREATE OR REPLACE PROCEDURE stok.plan_shipments(
+    p_shipments   IN  shipment_tab,
+    p_warehouses  IN  SYS.ODCIVARCHAR2LIST,
+    p_accepted    OUT shipment_tab,
+    p_skipped     OUT SYS.ODCIVARCHAR2LIST,
+    p_cur         OUT SYS_REFCURSOR
+) IS
+    v_s   shipment_t;
+    v_ok  NUMBER;
+BEGIN
+    p_accepted := shipment_tab();
+    p_skipped := SYS.ODCIVARCHAR2LIST();
+    IF p_shipments IS NOT NULL THEN
+        FOR i IN 1 .. p_shipments.COUNT LOOP
+            v_s := p_shipments(i);
+            IF v_s.location IS NULL OR v_s.location.warehouse IS NULL THEN
+                CONTINUE;
+            END IF;
+            SELECT COUNT(*) INTO v_ok FROM TABLE(p_warehouses) WHERE column_value = v_s.location.warehouse;
+            IF v_ok > 0 THEN
+                IF v_s.tags IS NULL THEN
+                    v_s.tags := SYS.ODCIVARCHAR2LIST();
+                END IF;
+                v_s.tags.EXTEND;
+                v_s.tags(v_s.tags.COUNT) := 'ONAYLI';
+                p_accepted.EXTEND;
+                p_accepted(p_accepted.COUNT) := v_s;
+            ELSE
+                p_skipped.EXTEND;
+                p_skipped(p_skipped.COUNT) := v_s.location.warehouse;
+            END IF;
+        END LOOP;
+    END IF;
+
+    SELECT CAST(COLLECT(DISTINCT column_value) AS SYS.ODCIVARCHAR2LIST) INTO p_skipped FROM TABLE(p_skipped);
+
+    OPEN p_cur FOR
+        SELECT a.location.warehouse AS warehouse, COUNT(*) AS shipment_count, SUM(a.quantity) AS total_quantity
+        FROM TABLE(p_accepted) a
+        GROUP BY a.location.warehouse
+        ORDER BY 1;
+END;
+/
+GRANT EXECUTE ON stok.plan_shipments TO abc;
+
 -- ============================================================================ FIYAT
 CREATE USER fiyat NO AUTHENTICATION DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
 GRANT SELECT ON abc.products TO fiyat;

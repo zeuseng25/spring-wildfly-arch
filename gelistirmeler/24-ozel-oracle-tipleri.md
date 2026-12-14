@@ -41,6 +41,7 @@ CREATE TYPE stok.id_list_t    AS TABLE OF NUMBER(19);           -- basit liste
 | `ADD_MOVEMENTS` | **obje listesi** | **basit liste** (eklenen id'ler) + **obje listesi** (reddedilenler) |
 | `NET_STOCK` | **hazır liste** (`SYS.ODCINUMBERLIST`) | REF CURSOR |
 | `LAST_MOVEMENT` | **basit liste** | **obje** (yoksa NULL) |
+| `PLAN_SHIPMENTS` | **iç içe obje listesi** + **hazır metin listesi** (`SYS.ODCIVARCHAR2LIST`) | **iç içe obje listesi** + **metin listesi** + REF CURSOR |
 
 Çağıran kullanıcıya procedure'ün yanında **tipin kendisinde de** `EXECUTE` yetkisi gerekir.
 
@@ -74,6 +75,37 @@ StockMovementInput son            = ZeusSqlTypes.toObject(out.get("P_LAST"), Sto
 `queryWithOut` sonucunda aynı iş `r.object("AD", Tip.class)` / `r.list("AD", Tip.class)` ile yapılır.
 Parametrelerin yönü ve çıktı tiplerinin adı yine kodda bildirilmez; metadata'dan okunur.
 
+## İç içe tipler
+
+Obje içinde obje ve obje içinde liste:
+
+```sql
+CREATE TYPE stok.location_t AS OBJECT (warehouse VARCHAR2(50), shelf VARCHAR2(20));
+CREATE TYPE stok.shipment_t AS OBJECT (
+    product_id NUMBER(19), quantity NUMBER(10),
+    location   stok.location_t,          -- obje içinde obje
+    tags       SYS.ODCIVARCHAR2LIST);    -- obje içinde liste
+```
+
+Java karşılığı iç içe `record`'dur; iç obje bir record alanı, iç liste bir `List<X>` alanıdır:
+
+```java
+public record Location(String warehouse, String shelf) { }
+public record Shipment(Long productId, Integer quantity, Location location, List<String> tags) { }
+```
+
+Çağrı düz tiplerle aynıdır — **yalnız en dış tipin adı** yazılır; iç tiplerin adını sürücü dış tipin
+tanımından çözer:
+
+```java
+in.put("P_SHIPMENTS",  ZeusSqlTypes.array("STOK.SHIPMENT_TAB", sevkiyatlar));          // List<Shipment>
+in.put("P_WAREHOUSES", ZeusSqlTypes.array("SYS.ODCIVARCHAR2LIST", List.of("GEBZE")));  // metin listesi
+List<Shipment> kabul = r.list("P_ACCEPTED", Shipment.class);                           // iç içe çıktı
+List<String> atlanan = r.list("P_SKIPPED", String.class);
+```
+
+- İç obje ve iç liste `null` olabilir (girdi). Çıktıda `NULL` iç obje `null`, `NULL` iç liste **boş liste** olur.
+
 ## Uçlar (`controller/StockController`, `repository/JdbcStockRepository`)
 
 | Uç | Gösterdiği |
@@ -82,16 +114,17 @@ Parametrelerin yönü ve çıktı tiplerinin adı yine kodda bildirilmez; metada
 | `POST /api/stock/movements/bulk` | obje listesi girdi → id listesi + reddedilen obje listesi |
 | `GET /api/stock/net?productIds=1,2,4` | hazır liste girdi + cursor |
 | `GET /api/stock/last-movement?productIds=2,4` | basit liste girdi + obje çıktı (yoksa 404) |
+| `POST /api/stock/shipment-plan` | iç içe obje listesi + metin listesi girdi → iç içe obje listesi + metin listesi + cursor |
 | `DELETE /api/stock/movements/{id}` | temizlik |
 
 ## Sınırlar
 
 - Yalnız **şema düzeyindeki** tipler. Paket içinde tanımlı PL/SQL tipleri (`RECORD`, `INDEX BY` tabloları) kapsam dışı.
-- İç içe yapılar (obje içinde obje ya da liste) denenmedi.
+- İç içe yapılar bir düzey derinlikte denendi (obje içinde obje, obje içinde liste); obje içinde **obje listesi** denenmedi.
 - Record alan sırası tipin attribute sırasıyla eşleşmezse değerler yanlış alana gider; sayı tutmazsa hata verir.
 - Lokal (gömülü) profilde bu tipler yoktur.
 
 ## Doğrulama (2026-12-15, WildFly 8080 + Oracle, JVM `en_US`)
 
-- Smoke test 98/98; özel tip adımları 86–96.
+- Smoke test 102/102; özel tip adımları 86–100 (iç içe tipler ve `SYS.ODCIVARCHAR2LIST`: 97–100).
 - Aynı WAR Türkçe yerel ayarlı sunucuda: özel tip uçları 500 (yukarıdaki açıklayıcı mesajla), diğer tüm uçlar çalışıyor.
