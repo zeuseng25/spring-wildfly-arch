@@ -110,6 +110,18 @@ iki datasource'a tek `@Transactional` içinde yazar (XA değilse WildFly 500 ver
 ve `DepoDS` (DEPO şeması) üzerinde `Warehouse` + `JdbcWarehouseRepository` (`/api/warehouses`)
 — başka datasource'ta yaşayan yeni bir model için izlenecek kalıp. Detay: `gelistirmeler/22-coklu-datasource.md`.
 
+**Başka şemadaki / karmaşık imzalı procedure:** şema adı nesne adının önüne yazılır
+(`"STOK.STOCK_MOVEMENT_REPORT"`, `"FIYAT.PRICE_PKG"`); datasource değişmez. Cursor'ın yanında OUT / IN OUT
+değerleri de dönüyorsa `sp.queryWithOut(...)` → `StoredProcedureResult` (`rows()` + `out()`). Parametre yönü/tipi
+kodda bildirilmez (metadata'dan okunur). Örnek: `repository/JdbcReportRepository`, `/api/reports/*`,
+veri `db/ek-semalar.sql`. Detay: `gelistirmeler/23-farkli-semada-procedure.md`.
+
+**Oracle özel tipleri (obje / obje listesi / liste):** girdi `ZeusSqlTypes.struct("STOK.MOVEMENT_T", record)` /
+`ZeusSqlTypes.array("STOK.MOVEMENT_TAB", liste)`, çıktı `ZeusSqlTypes.toObject` / `toList`; record alanları tipin
+attribute SIRASIYLA eşlenir. Örnek: `repository/JdbcStockRepository`, `/api/stock/*`.
+**Sunucu Türkçe yerel ayarda (tr) çalışırsa bu tipler ÇALIŞMAZ** (Oracle sürücü kısıtı) — WildFly
+`-Duser.language=en -Duser.country=US` ile başlatılmalı. Detay: `gelistirmeler/24-ozel-oracle-tipleri.md`.
+
 Yeni bir veri erişim metodu eklerken: önce PL/SQL procedure'ü `procedures.sql`'e ekle, Oracle'a uygula, sonra `ProductRepository` arayüzüne metot + her iki impl'e çağrı ekle.
 
 ## İnce WAR + com.zeus Module (ÖNEMLİ mimari karar)

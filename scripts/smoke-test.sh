@@ -267,6 +267,50 @@ req GET "${WHS}/${YOK}";                              check 404 "GET /api/wareho
 req DELETE "${WHS}/${WH_ID}";                         check 204 "DELETE /api/warehouses/{id}"
 req DELETE "${WHS}/${WH_ID}";                         check 404 "DELETE /api/warehouses/silinmiş (404)"
 
+# --- 3g) BAŞKA ŞEMADAKİ karmaşık procedure'ler, VARSAYILAN datasource üzerinden (ABC olarak bağlı):
+#         STOK.STOCK_MOVEMENT_REPORT (paketsiz) ve FIYAT.PRICE_PKG.QUOTE (paketli). İkisi de
+#         IN + IN OUT + OUT + REF CURSOR birlikte. Veri: db/ek-semalar.sql ---
+RPT="${BASE_URL}/api/reports"
+N='[[:space:]]*:[[:space:]]*'
+req GET "${RPT}/stock-movements?size=3&page=9"
+check 200 "stok raporu: IN OUT sayfa 9 → 3'e düzeltildi, OUT toplamlar, cursor satırı" "\"page\"${N}3,.*\"totalRows\"${N}7,.*\"totalQuantity\"${N}100,.*Monitor"
+req GET "${RPT}/stock-movements?productId=2&type=OUT"
+check 200 "stok raporu: IN süzgeçleri (ürün 2, OUT)" "\"totalRows\"${N}2,.*\"totalQuantity\"${N}-25,.*Mouse"
+req GET "${RPT}/stock-movements?type=XX"
+check 400 "stok raporu: geçersiz hareket tipi (400)"
+req GET "${RPT}/price-quote?productId=2&quantity=12"
+check 200 "fiyat teklifi: paketli + başka şema, 10+ kademesi uygulandı" "\"quantity\"${N}12,.*\"total\"${N}3990[,.}].*\"minQuantity\"${N}10,[^}]*\"applied\"${N}true"
+req GET "${RPT}/price-quote?productId=2&quantity=0"
+check 200 "fiyat teklifi: IN OUT adet 0 → 1'e düzeltildi" "\"quantity\"${N}1,.*\"total\"${N}350[,.}]"
+req GET "${RPT}/price-quote?productId=${YOK}"
+check 404 "fiyat teklifi: olmayan ürün (404)"
+
+# --- 3h) Oracle ÖZEL TİPLERİ (şema düzeyinde): obje, obje listesi, basit liste — girdi ve çıktı.
+#         Sunucu Türkçe yerel ayarda (tr) çalışıyorsa bu adımlar 500 verir (Oracle sürücü kısıtı):
+#         -Duser.language=en -Duser.country=US gerekir. Veri: db/ek-semalar.sql ---
+STK="${BASE_URL}/api/stock"
+req GET "${STK}/net?productIds=1,2,4"
+check 200 "hazır liste girdi (SYS.ODCINUMBERLIST) + cursor" "Mouse\"[^}]*\"netQuantity\"${N}75[,}]"
+req GET "${STK}/last-movement?productIds=2,4"
+check 200 "şema listesi girdi + OBJE çıktı" "\"productId\"${N}4,.*\"movementType\"${N}\"OUT\",.*\"quantity\"${N}2[,}]"
+req GET "${STK}/last-movement?productIds=${YOK}"
+check 404 "OBJE çıktı NULL → 404"
+req POST "${STK}/movements" '{"productId":1,"movementType":"IN","quantity":4}'
+check 201 "tek OBJE girdi" '"id"'
+M1="$(last_id)"
+req POST "${STK}/movements" '{"productId":1,"movementType":"XX","quantity":4}'
+check 400 "tek OBJE girdi: geçersiz tip (400)"
+req POST "${STK}/movements/bulk" "[{\"productId\":2,\"movementType\":\"IN\",\"quantity\":5},{\"productId\":${YOK},\"movementType\":\"IN\",\"quantity\":1},{\"productId\":4,\"movementType\":\"OUT\",\"quantity\":3}]"
+check 200 "OBJE LİSTESİ girdi → liste çıktı (2 id) + OBJE LİSTESİ çıktı (1 reddedilen)" "\"insertedIds\"${N}\\[[0-9]+,[0-9]+\\].*\"rejected\"${N}\\[[^]]*\"productId\"${N}${YOK}[,}][^]]*\\]"
+IDS="$(sed -n 's/.*"insertedIds"[[:space:]]*:[[:space:]]*\[\([0-9,]*\)\].*/\1/p' "${BODY}")"
+req GET "${STK}/net?productIds=1"
+check 200 "yazılanlar okunuyor (ürün 1 net: 7 + 4 = 11)" "\"netQuantity\"${N}11[,}]"
+for MID in ${M1} ${IDS//,/ }; do
+    req DELETE "${STK}/movements/${MID}"; check 204 "temizlik: stok hareketi ${MID}"
+done
+req DELETE "${STK}/movements/${M1}"
+check 404 "silinmiş stok hareketi (404)"
+
 # --- 4) Log taraması (SERVER_LOG verildiyse): test sırasında düşen yeni hatalar ---
 if [[ -n "${SERVER_LOG:-}" && -r "${SERVER_LOG}" ]]; then
     STEP=$((STEP + 1))
