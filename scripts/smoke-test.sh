@@ -103,6 +103,86 @@ check 204 "DELETE /api/products/${ID} (silme)"
 req GET "${API}/${ID}"
 check 404 "GET silinen kayıt (404 ProblemDetail)" '"status"[[:space:]]*:[[:space:]]*404'
 
+# --- 3b) Ek entity'ler: categories / customers / orders ---
+# Otomatik mapleme (alt çizgili kolon, NULL alan, tarih), validation, 404'ler, serviste
+# hesaplanan sipariş tutarı ve veri bütünlüğü ihlali → 409 (framework DataIntegrityExceptionHandler).
+last_id() { sed -n 's/.*"id"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "${BODY}" | head -n1; }
+CATS="${BASE_URL}/api/categories"; CUSTS="${BASE_URL}/api/customers"; ORDS="${BASE_URL}/api/orders"
+YOK=999999999
+
+# -- Category
+req POST "${CATS}" "{\"name\":\"${NAME}-kat\"}"
+check 201 "POST /api/categories (createdAt DB'den)" '"createdAt"[[:space:]]*:[[:space:]]*"2'
+CAT_ID="$(last_id)"
+req GET "${CATS}/${CAT_ID}";                          check 200 "GET /api/categories/{id}" "${NAME}-kat"
+req PUT "${CATS}/${CAT_ID}" "{\"name\":\"${NAME}-kat2\"}"; check 200 "PUT /api/categories/{id}" "${NAME}-kat2"
+req GET "${CATS}";                                    check 200 "GET /api/categories (liste)" "${NAME}-kat2"
+req POST "${CATS}" '{"name":""}';                     check 400 "POST /api/categories boş ad (400)"
+req GET "${CATS}/${YOK}";                             check 404 "GET olmayan kategori (404)"
+req PUT "${CATS}/${YOK}" '{"name":"x"}';              check 404 "PUT olmayan kategori (404)"
+req DELETE "${CATS}/${YOK}";                          check 404 "DELETE olmayan kategori (404)"
+
+# -- Customer (phone verilmiyor → NULL yazılır, null okunur; sonra doldurulur ve yeniden NULL'lanır)
+req POST "${CUSTS}" "{\"fullName\":\"${NAME}\",\"email\":\"smoke@example.com\"}"
+check 201 "POST /api/customers (phone NULL)" '"phone"[[:space:]]*:[[:space:]]*null'
+CUS_ID="$(last_id)"
+req GET "${CUSTS}/${CUS_ID}"
+check 200 "GET /api/customers/{id} (fullName + registeredAt)" "\"fullName\"[[:space:]]*:[[:space:]]*\"${NAME}\".*\"registeredAt\"[[:space:]]*:[[:space:]]*\"2"
+req PUT "${CUSTS}/${CUS_ID}" "{\"fullName\":\"${NAME}\",\"email\":\"smoke2@example.com\",\"phone\":\"5550001\"}"
+check 200 "PUT /api/customers/{id} (phone dolu)" '"phone"[[:space:]]*:[[:space:]]*"5550001"'
+req PUT "${CUSTS}/${CUS_ID}" "{\"fullName\":\"${NAME}\",\"email\":\"smoke2@example.com\"}"
+check 200 "PUT /api/customers/{id} (phone yeniden NULL)" '"phone"[[:space:]]*:[[:space:]]*null'
+req GET "${CUSTS}";                                   check 200 "GET /api/customers (liste)" "smoke2@example.com"
+req POST "${CUSTS}" '{"fullName":"x","email":"gecersiz"}'; check 400 "POST /api/customers geçersiz email (400)"
+req POST "${CUSTS}" '{"fullName":"","email":"a@b.co"}';    check 400 "POST /api/customers boş ad (400)"
+req GET "${CUSTS}/${YOK}";                            check 404 "GET olmayan müşteri (404)"
+req DELETE "${CUSTS}/${YOK}";                         check 404 "DELETE olmayan müşteri (404)"
+
+# -- Order (tutar istemciden alınmaz: ürün fiyatı × adet)
+req POST "${API}" "{\"name\":\"${NAME}-urun\",\"price\":12.50,\"stock\":5}"
+check 201 "POST /api/products (sipariş için ürün)" '"id"'
+PRD_ID="$(last_id)"
+req POST "${ORDS}" "{\"customerId\":${CUS_ID:-0},\"productId\":${PRD_ID:-0},\"quantity\":3}"
+check 201 "POST /api/orders (tutar = 12.50 × 3 = 37.50)" '"totalAmount"[[:space:]]*:[[:space:]]*37\.50?[,}]'
+ORD_ID="$(last_id)"
+req GET "${ORDS}/${ORD_ID}"
+check 200 "GET /api/orders/{id} (orderDate DB'den)" '"orderDate"[[:space:]]*:[[:space:]]*"2'
+req PUT "${ORDS}/${ORD_ID}" "{\"customerId\":${CUS_ID:-0},\"productId\":${PRD_ID:-0},\"quantity\":4}"
+check 200 "PUT /api/orders/{id} (tutar yeniden = 50)" '"totalAmount"[[:space:]]*:[[:space:]]*50(\.0+)?[,}]'
+req GET "${ORDS}";                                    check 200 "GET /api/orders (liste)" "\"customerId\"[[:space:]]*:[[:space:]]*${CUS_ID:-0}[,}]"
+req POST "${ORDS}" "{\"customerId\":${YOK},\"productId\":${PRD_ID:-0},\"quantity\":1}"
+check 404 "POST /api/orders olmayan müşteri (404)"
+req POST "${ORDS}" "{\"customerId\":${CUS_ID:-0},\"productId\":${YOK},\"quantity\":1}"
+check 404 "POST /api/orders olmayan ürün (404)"
+req POST "${ORDS}" "{\"customerId\":${CUS_ID:-0},\"productId\":${PRD_ID:-0},\"quantity\":0}"
+check 400 "POST /api/orders adet 0 (400)"
+req POST "${ORDS}" "{\"productId\":${PRD_ID:-0},\"quantity\":1}"
+check 400 "POST /api/orders customerId yok (400)"
+req PUT "${ORDS}/${YOK}" "{\"customerId\":${CUS_ID:-0},\"productId\":${PRD_ID:-0},\"quantity\":1}"
+check 404 "PUT olmayan sipariş (404)"
+
+# -- Veri bütünlüğü: siparişi olan müşteri/ürün silinemez → 409 ProblemDetail (500 DEĞİL),
+#    gövdede veritabanı mesajı (ORA-, kısıt adı) olmamalı
+req DELETE "${CUSTS}/${CUS_ID}"
+check 409 "DELETE siparişi olan müşteri (409)" '"status"[[:space:]]*:[[:space:]]*409'
+STEP=$((STEP + 1))
+if grep -Eqi 'ORA-|FK_ORDERS' "${BODY}"; then
+    echo "❌ [${STEP}] 409 gövdesi veritabanı ayrıntısı sızdırıyor: $(head -c 200 "${BODY}")"; FAIL=1
+else
+    echo "✅ [${STEP}] 409 gövdesinde veritabanı ayrıntısı yok"
+fi
+req DELETE "${API}/${PRD_ID}"
+check 409 "DELETE siparişi olan ürün (409)" '"status"[[:space:]]*:[[:space:]]*409'
+req GET "${CUSTS}/${CUS_ID}";                         check 200 "409 sonrası müşteri yerinde"
+
+# -- Temizlik (yabancı anahtar sırası: sipariş → müşteri/ürün → kategori)
+req DELETE "${ORDS}/${ORD_ID}";   check 204 "DELETE /api/orders/{id}"
+req DELETE "${ORDS}/${ORD_ID}";   check 404 "DELETE silinmiş sipariş (404)"
+req DELETE "${CUSTS}/${CUS_ID}";  check 204 "DELETE /api/customers/{id} (sipariş kalmayınca)"
+req DELETE "${API}/${PRD_ID}";    check 204 "DELETE /api/products/{id} (sipariş kalmayınca)"
+req DELETE "${CATS}/${CAT_ID}";   check 204 "DELETE /api/categories/{id}"
+req GET "${CATS}/${CAT_ID}";      check 404 "GET silinen kategori (404)"
+
 # --- 4) Log taraması (SERVER_LOG verildiyse): test sırasında düşen yeni hatalar ---
 if [[ -n "${SERVER_LOG:-}" && -r "${SERVER_LOG}" ]]; then
     STEP=$((STEP + 1))

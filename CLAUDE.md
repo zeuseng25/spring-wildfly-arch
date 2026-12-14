@@ -95,6 +95,11 @@ Tüm sorgular Oracle `PRODUCT_PKG` paketindeki **stored procedure'ler çağrıla
 
 Stored procedure'ler: `src/main/resources/db/procedures.sql` (`PRODUCT_PKG`: get_all, get_by_id, create_product, update_product, delete_product — REF CURSOR + OUT parametreler).
 
+**Ek örnek entity'ler:** `Category` (`/api/categories`), `Customer` (`/api/customers`), `Order`
+(`/api/orders`) — her biri Product ile aynı tam yığın (controller + service + iki repository) ve
+kendi paketi (`CATEGORY_PKG` / `CUSTOMER_PKG` / `ORDER_PKG`). JDBC impl'leri **elle RowMapper
+yazmaz**: `query(..., Hedef.class)` ile otomatik mapler. Detay: `gelistirmeler/21-coklu-entity-ornekleri.md`.
+
 Yeni bir veri erişim metodu eklerken: önce PL/SQL procedure'ü `procedures.sql`'e ekle, Oracle'a uygula, sonra `ProductRepository` arayüzüne metot + her iki impl'e çağrı ekle.
 
 ## İnce WAR + com.zeus Module (ÖNEMLİ mimari karar)

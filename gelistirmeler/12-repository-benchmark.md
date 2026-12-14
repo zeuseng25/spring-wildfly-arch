@@ -36,6 +36,20 @@ Oracle, tabloda ~1005 satır, çağrı başına 1 transaction, 3 koşunun tutarl
 - **`findAll` (çok satır) → JDBC ~%15–30 daha hızlı.** JPA dönen her satırı `Product` **entity** olarak hidrate edip persistence context'e ekler (managed state + dirty-check snapshot). JDBC ise `RowMapper` ile düz POJO üretir, yönetim yükü yoktur. Result set büyüdükçe makas açılır.
 - **`findById` (tek satır) → fark yok.** Toplam süre Oracle round-trip'i tarafından domine edilir; client-side soyutlama farkı gürültü seviyesinde kalır.
 
+### Güncelleme (2026-12-14) — JDBC artık `Product.class` ile otomatik mapliyor
+
+`JdbcProductRepository` elle yazılmış `RowMapper` yerine framework'ün `query(..., Product.class)`
+imzasını kullanıyor (Spring `DataClassRowMapper`, reflection). Yukarıdaki tablo ELLE mapper
+dönemine aittir. Aynı makinede art arda **birer** koşu (tek koşu — gürültü payı yüksek):
+
+| İşlem | JDBC elle `RowMapper` | JDBC `Product.class` | JPA |
+|-------|-----------------------|----------------------|-----|
+| `findAll` (1005 satır) | ~2764 µs/op | ~3079 µs/op | ~3190–3310 µs/op |
+| `findById` (1 satır) | ~662 µs/op | ~629 µs/op | ~704–740 µs/op |
+
+Okuma: çok satırda otomatik mapleme elle mapper'dan ~%10 yavaş, JPA'dan hâlâ hızlı; tek satırda
+fark yok. Çok satır dönen sıcak bir yol için elle `RowMapper` imzası durmaktadır.
+
 ## Avantaj / Dezavantaj
 
 **JdbcProductRepository (SimpleJdbcCall) — varsayılan**

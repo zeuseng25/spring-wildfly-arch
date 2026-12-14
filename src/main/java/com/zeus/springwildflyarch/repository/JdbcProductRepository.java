@@ -3,7 +3,6 @@ package com.zeus.springwildflyarch.repository;
 import com.zeus.framework.database.sp.StoredProcedureExecutors;
 import com.zeus.springwildflyarch.model.Product;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -16,7 +15,8 @@ import java.util.Optional;
  * <p>Datasource'u {@link StoredProcedureExecutors}'ın isimli getter'ıyla seçer: {@code sp.getOracleDs()}.
  * Böylece hangi veritabanına gidildiği çağrı yerinde açıktır; başka bir repository {@code sp.getReportDs()}
  * ile ReportingDS'i seçer. Datasource'ları zeus-database yönetir — app'te datasource bean'i / JNDI kodu /
- * property'si YOKTUR. Oracle PRODUCT_PKG procedure'lerini çağırır; REF CURSOR → {@link RowMapper}, OUT → map.
+ * property'si YOKTUR. Oracle PRODUCT_PKG procedure'lerini çağırır; REF CURSOR satırları
+ * {@code Product.class} verilerek otomatik maplenir (kolon adı → alan adı; elle RowMapper yok), OUT → map.
  */
 @Repository
 @ConditionalOnProperty(name = "app.repository.impl", havingValue = "jdbc", matchIfMissing = true)
@@ -24,13 +24,6 @@ public class JdbcProductRepository implements ProductRepository {
 
     private static final String PKG = "PRODUCT_PKG";
     private static final String CURSOR = "P_CUR";
-
-    private static final RowMapper<Product> ROW_MAPPER = (rs, rowNum) -> Product.builder()
-            .id(rs.getLong("id"))
-            .name(rs.getString("name"))
-            .price(rs.getBigDecimal("price"))
-            .stock(rs.getInt("stock"))
-            .build();
 
     private final StoredProcedureExecutors sp;
 
@@ -40,18 +33,18 @@ public class JdbcProductRepository implements ProductRepository {
 
     @Override
     public List<Product> findAll() {
-        return sp.getOracleDs().query(PKG, "GET_ALL", CURSOR, ROW_MAPPER);
+        return sp.getOracleDs().query(PKG, "GET_ALL", CURSOR, Product.class);
     }
 
     @Override
     public Optional<Product> findById(Long id) {
-        return sp.getOracleDs().query(PKG, "GET_BY_ID", CURSOR, ROW_MAPPER, Map.of("P_ID", id))
+        return sp.getOracleDs().query(PKG, "GET_BY_ID", CURSOR, Product.class, Map.of("P_ID", id))
                 .stream().findFirst();
     }
 
     @Override
     public List<Product> searchByName(String name) {
-        return sp.getOracleDs().query(PKG, "SEARCH_BY_NAME", CURSOR, ROW_MAPPER, Map.of("P_NAME", name));
+        return sp.getOracleDs().query(PKG, "SEARCH_BY_NAME", CURSOR, Product.class, Map.of("P_NAME", name));
     }
 
     @Override
